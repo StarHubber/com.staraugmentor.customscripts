@@ -34,6 +34,10 @@ namespace StarCooperation
         public GameEvent TooltipClickedEvent;
         public UIComponent CorrespondingUIElement;
 
+        [Header("Block Diagram")]
+        [UnityEngine.Tooltip("Block diagram shown when this component is selected first.")]
+        public Sprite blockDiagramSprite;
+
         public static Tooltip focussedTooltip;
         public static bool tooltipsEnabled = true;
         //public static bool allowInteraction = true;

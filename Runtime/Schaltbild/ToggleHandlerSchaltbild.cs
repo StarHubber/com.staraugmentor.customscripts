@@ -13,6 +13,8 @@ namespace StarCooperation
 
 		private bool isUpdating = false;
 
+		internal bool SuspendSynchronization { get; set; }
+
 		private void OnEnable()
 		{
 			// Manually deactivate image toggles on enabling image
@@ -47,7 +49,7 @@ namespace StarCooperation
 
 		public void SyncImage()
 		{
-			if (isUpdating == false)
+			if (isUpdating == false && !SuspendSynchronization)
 			{
 				isUpdating = true;
 				for (int i = 0; i < imageToggles.Length; i++)
@@ -60,7 +62,7 @@ namespace StarCooperation
 
 		public void SyncLegende()
 		{
-			if (isUpdating == false)
+			if (isUpdating == false && !SuspendSynchronization)
 			{
 				isUpdating = true;
 				for (int i = 0; i < legendeToggles.Length; i++)
