@@ -1,6 +1,6 @@
 {
     "name": "STAR.Ader.Tests",
-    "references": ["STAR"],
+    "references": ["STAR", "UnityEngine.UI"],
     "includePlatforms": ["Editor"],
     "optionalUnityReferences": ["TestAssemblies"],
     "autoReferenced": false

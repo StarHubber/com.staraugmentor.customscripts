@@ -27,20 +27,53 @@ namespace StarCooperation
         private bool updating;
         private bool multiSelectionEnabled;
         private bool initialized;
+        private Toggle displayedSelection;
+        private bool startCalled;
+        private bool visibilityLinked;
 
         public event Action<Toggle, Toggle> SelectionChanged;
+        public event Action<Toggle> DiagramSelectionChanged;
+
+        public Toggle DiagramSelection => initialized && isActiveAndEnabled ? displayedSelection : null;
 
         public Toggle FirstSelected => initialized && multiSelectionEnabled && selected.Count > 0
             ? imageToggles[selected[0]] : null;
 
+        public Toggle SecondSelected => initialized && multiSelectionEnabled && selected.Count > 1
+            ? imageToggles[selected[1]] : null;
+
+        private void Awake()
+        {
+            if (diagram == null || multiSelectionSwitch == null) return;
+            if (diagram.transform.IsChildOf(multiSelectionSwitch.transform) ||
+                transform.IsChildOf(multiSelectionSwitch.transform))
+            {
+                Debug.LogError("[DiagramComponentSelection] Der Mehrfachauswahl-Button darf weder den Controller noch das Diagramm enthalten.", this);
+                enabled = false;
+                return;
+            }
+            diagram.VisibilityChanged += OnDiagramVisibilityChanged;
+            visibilityLinked = true;
+            UpdateButtonVisibility();
+        }
+
         private void Start()
         {
+            startCalled = true;
+            InitializeIfVisible();
+        }
+
+        private void InitializeIfVisible()
+        {
+            if (initialized || !isActiveAndEnabled) return;
             if (diagram == null || diagram.imagePanel == null || diagram.legendePanel == null || multiSelectionSwitch == null)
             {
                 Debug.LogError("[DiagramComponentSelection] Diagramm, Legende und Auswahlschalter müssen zugewiesen sein.", this);
                 enabled = false;
                 return;
             }
+            if (!diagram.isActiveAndEnabled || !diagram.imagePanel.activeInHierarchy ||
+                !diagram.legendePanel.activeInHierarchy) return;
 
             imageToggles = diagram.imagePanel.GetComponentsInChildren<Toggle>();
             legendToggles = diagram.legendePanel.GetComponentsInChildren<Toggle>();
@@ -60,8 +93,8 @@ namespace StarCooperation
             for (int i = 0; i < imageToggles.Length; i++)
             {
                 int index = i;
-                imageListeners[i] = value => OnComponentChanged(index, value);
-                legendListeners[i] = value => OnComponentChanged(index, value);
+                imageListeners[i] = value => OnComponentChanged(index, value, true);
+                legendListeners[i] = value => OnComponentChanged(index, value, false);
                 imageToggles[i].onValueChanged.AddListener(imageListeners[i]);
                 legendToggles[i].onValueChanged.AddListener(legendListeners[i]);
             }
@@ -69,6 +102,24 @@ namespace StarCooperation
             initialized = true;
             multiSelectionSwitch.onValueChanged.AddListener(SetMehrfachauswahl);
             SetMehrfachauswahl(multiSelectionSwitch.isOn);
+            if (!multiSelectionEnabled) UpdateSingleDiagramSelection();
+        }
+
+        private void OnDiagramVisibilityChanged(bool visible)
+        {
+            UpdateButtonVisibility();
+            if (visible && startCalled) InitializeIfVisible();
+        }
+
+        private void Update()
+        {
+            if (startCalled && !initialized) InitializeIfVisible();
+        }
+
+        private void UpdateButtonVisibility()
+        {
+            if (multiSelectionSwitch != null && diagram != null)
+                multiSelectionSwitch.gameObject.SetActive(isActiveAndEnabled && diagram.isActiveAndEnabled);
         }
 
         public void SetMehrfachauswahl(bool active)
@@ -106,11 +157,17 @@ namespace StarCooperation
             }
             updating = false;
             SelectionChanged?.Invoke(null, null);
+            SetDiagramSelection(null);
         }
 
-        private void OnComponentChanged(int index, bool value)
+        private void OnComponentChanged(int index, bool value, bool fromImage)
         {
-            if (!multiSelectionEnabled || updating) return;
+            if (updating || !isActiveAndEnabled) return;
+            if (!multiSelectionEnabled)
+            {
+                if (fromImage) UpdateSingleDiagramSelection();
+                return;
+            }
             int previousCount = selected.Count;
             updating = true;
             if (value && !selected.Contains(index))
@@ -133,6 +190,26 @@ namespace StarCooperation
             SelectionChanged?.Invoke(
                 selected.Count > 0 ? imageToggles[selected[0]] : null,
                 selected.Count > 1 ? imageToggles[selected[1]] : null);
+            SetDiagramSelection(selected.Count > 0 ? imageToggles[selected[0]] : null);
+        }
+
+        private void UpdateSingleDiagramSelection()
+        {
+            Toggle active = null;
+            foreach (var toggle in imageToggles)
+                if (toggle.isOn)
+                {
+                    active = toggle;
+                    break;
+                }
+            SetDiagramSelection(active);
+        }
+
+        private void SetDiagramSelection(Toggle toggle)
+        {
+            if (displayedSelection == toggle) return;
+            displayedSelection = toggle;
+            DiagramSelectionChanged?.Invoke(toggle);
         }
 
         private void MoveToMultiSelectionCamera()
@@ -155,6 +232,8 @@ namespace StarCooperation
 
         private void OnDestroy()
         {
+            if (visibilityLinked && diagram != null)
+                diagram.VisibilityChanged -= OnDiagramVisibilityChanged;
             if (!initialized) return;
             SetMehrfachauswahl(false);
             multiSelectionSwitch.onValueChanged.RemoveListener(SetMehrfachauswahl);
@@ -167,12 +246,18 @@ namespace StarCooperation
 
         private void OnEnable()
         {
-            if (initialized) SetMehrfachauswahl(multiSelectionSwitch.isOn);
+            if (visibilityLinked) UpdateButtonVisibility();
+            if (!initialized) return;
+            SetMehrfachauswahl(multiSelectionSwitch.isOn);
+            if (!multiSelectionEnabled) UpdateSingleDiagramSelection();
         }
 
         private void OnDisable()
         {
-            if (initialized) SetMehrfachauswahl(false);
+            if (visibilityLinked) UpdateButtonVisibility();
+            if (!initialized) return;
+            SetMehrfachauswahl(false);
+            SetDiagramSelection(null);
         }
     }
 }

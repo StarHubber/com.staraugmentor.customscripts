@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using AderHighlightingSystem.Models;
 using AderHighlightingSystem.Repositories;
 using AderHighlightingSystem.Services;
 using NUnit.Framework;
@@ -70,6 +71,28 @@ namespace StarCooperation.Tests
         {
             var importer = new AderDataImporter();
             Assert.Throws<AderImportException>(() => importer.ImportAusText(Header + Row1.Replace(";AA;", ";AB;")));
+        }
+
+        [Test]
+        public void TableCellsUseIndividualWireValuesAndEmptyOptionalFields()
+        {
+            var models = new AderDataImporter().ImportAusText(Header + Row1 + Row2);
+            Assert.AreEqual("Signal1", AderTableRow.GetValue(models[Id1], AderTableColumn.Signal));
+            Assert.AreEqual("Signal2", AderTableRow.GetValue(models[Id2], AderTableColumn.Signal));
+            Assert.AreEqual(Id2, AderTableRow.GetValue(models[Id2], AderTableColumn.AderId));
+            Assert.AreEqual("0.5", AderTableRow.GetValue(models[Id1], AderTableColumn.Querschnitt));
+            Assert.AreEqual("", AderTableRow.GetValue(models[Id2], AderTableColumn.Querschnitt));
+            Assert.AreEqual("", AderTableRow.GetValue(new AderModel(), AderTableColumn.Signal));
+        }
+
+        [Test]
+        public void TableDerivesComponentNameFromDiagramToggle()
+        {
+            Assert.IsTrue(DiagramAderTable.TryGetNameFromToggle("Diagram_Engine management control unit (MCM)", out var name));
+            Assert.AreEqual("Engine management control unit (MCM)", name);
+            Assert.IsFalse(DiagramAderTable.TryGetNameFromToggle("Other_Engine", out _));
+            Assert.IsFalse(DiagramAderTable.TryGetNameFromToggle("Diagram_ ", out _));
+            Assert.IsFalse(DiagramAderTable.TryGetNameFromToggle(null, out _));
         }
     }
 }

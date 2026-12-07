@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace StarCooperation
 {
-    /// <summary>Shows the first selected component's diagram sprite in multi-selection mode.</summary>
+    /// <summary>Shows the selected component's diagram sprite in single or multi-selection mode.</summary>
     public class DiagramSelectionSprite : MonoBehaviour
     {
         [Serializable]
@@ -18,6 +18,7 @@ namespace StarCooperation
         [SerializeField] private DiagramComponentSelection selection;
         [SerializeField] private Image diagramImage;
         [SerializeField] private List<ComponentTooltip> componentTooltips = new List<ComponentTooltip>();
+        [SerializeField] private DiagramToggleLayout toggleLayout;
 
         private readonly Dictionary<Toggle, Tooltip> tooltips = new Dictionary<Toggle, Tooltip>();
         private Toggle displayedComponent;
@@ -52,12 +53,12 @@ namespace StarCooperation
                 tooltips.Add(mapping.diagramToggle, mapping.tooltip);
             }
 
-            selection.SelectionChanged += UpdateDiagram;
+            selection.DiagramSelectionChanged += UpdateDiagram;
             subscribed = true;
-            UpdateDiagram(selection.FirstSelected, null);
+            UpdateDiagram(selection.DiagramSelection);
         }
 
-        private void UpdateDiagram(Toggle first, Toggle second)
+        private void UpdateDiagram(Toggle first)
         {
             if (first == displayedComponent)
                 return;
@@ -78,23 +79,29 @@ namespace StarCooperation
             if (!tooltips.TryGetValue(first, out var tooltip) || tooltip == null)
             {
                 diagramImage.sprite = originalSprite;
+                if (toggleLayout != null) toggleLayout.Restore();
                 Debug.LogWarning("[DiagramSelectionSprite] Kein Tooltip für Diagramm-Toggle '" + first.name + "' zugeordnet.", this);
                 return;
             }
             if (tooltip.blockDiagramSprite == null)
             {
                 diagramImage.sprite = originalSprite;
+                if (toggleLayout != null) toggleLayout.Restore();
                 Debug.LogWarning("[DiagramSelectionSprite] Kein Blockdiagramm-Sprite für Tooltip '" + tooltip.name + "' zugewiesen.", tooltip);
                 return;
             }
 
             diagramImage.sprite = tooltip.blockDiagramSprite;
+            if (toggleLayout != null)
+                toggleLayout.Apply(diagramImage.sprite);
         }
 
         private void RestoreDiagram()
         {
             if (hasOriginalSprite && diagramImage != null)
                 diagramImage.sprite = originalSprite;
+            if (toggleLayout != null)
+                toggleLayout.Restore();
             displayedComponent = null;
             originalSprite = null;
             hasOriginalSprite = false;
@@ -105,7 +112,7 @@ namespace StarCooperation
             if (subscribed)
             {
                 if (selection != null)
-                    selection.SelectionChanged -= UpdateDiagram;
+                    selection.DiagramSelectionChanged -= UpdateDiagram;
                 subscribed = false;
             }
             RestoreDiagram();

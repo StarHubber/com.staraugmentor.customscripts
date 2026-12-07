@@ -183,6 +183,7 @@ namespace StarCooperation
 
         private void OnDestroy()
         {
+            IsInitialized = false;
             modelHighlighter = null;
             modelLowlighter = null;
         }
@@ -197,6 +198,8 @@ namespace StarCooperation
             get;
             private set;
         }
+
+        public bool IsInitialized { get; private set; }
 
         // Start is called before the first frame update
         private void Start()
@@ -278,6 +281,7 @@ namespace StarCooperation
                     highlightParticles[i].SetActive(false);
                 }
             }
+            IsInitialized = true;
         }
         public void Highlight(string guid)
         {
