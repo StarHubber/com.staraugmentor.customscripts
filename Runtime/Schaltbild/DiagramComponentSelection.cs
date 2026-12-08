@@ -144,6 +144,7 @@ namespace StarCooperation
             updating = true;
             if (active)
             {
+                DisableMenuToggles();
                 diagram.SuspendSynchronization = true;
                 for (int i = 0; i < imageToggles.Length; i++)
                 {
@@ -156,7 +157,6 @@ namespace StarCooperation
                 }
                 selected.Clear();
                 multiSelectionEnabled = true;
-                DisableMenuToggles();
             }
             else
             {
