@@ -22,6 +22,7 @@ namespace StarCooperation
         private Toggle[] legendToggles;
         private List<Toggle> allMenuToggles = new List<Toggle>();
         private HashSet<Toggle> diagramToggleSet = new HashSet<Toggle>();
+        private Dictionary<Tooltip, TooltipState> savedTooltipStates = new Dictionary<Tooltip, TooltipState>();
         private ToggleGroup[] imageGroups;
         private ToggleGroup[] legendGroups;
         private UnityAction<bool>[] imageListeners;
@@ -144,6 +145,7 @@ namespace StarCooperation
             updating = true;
             if (active)
             {
+                SaveAllTooltipStates();
                 DisableMenuToggles();
                 diagram.SuspendSynchronization = true;
                 for (int i = 0; i < imageToggles.Length; i++)
@@ -171,10 +173,31 @@ namespace StarCooperation
                 }
                 diagram.SuspendSynchronization = false;
                 EnableMenuToggles();
+                RestoreAllTooltipStates();
             }
             updating = false;
             SelectionChanged?.Invoke(null, null);
             SetDiagramSelection(null);
+        }
+
+        private void SaveAllTooltipStates()
+        {
+            if (tooltipsKomponentenBlock == null) return;
+            
+            savedTooltipStates.Clear();
+            var tooltips = tooltipsKomponentenBlock.GetComponentsInChildren<Tooltip>();
+            foreach (var tooltip in tooltips)
+                if (tooltip != null)
+                    savedTooltipStates[tooltip] = tooltip.State;
+        }
+
+        private void RestoreAllTooltipStates()
+        {
+            foreach (var kvp in savedTooltipStates)
+                if (kvp.Key != null)
+                    kvp.Key.SetState(kvp.Value);
+            
+            savedTooltipStates.Clear();
         }
 
         private void DisableMenuToggles()
@@ -182,8 +205,6 @@ namespace StarCooperation
             foreach (var toggle in allMenuToggles)
                 if (toggle != null)
                     toggle.interactable = false;
-            if (tooltipsKomponentenBlock != null)
-                tooltipsKomponentenBlock.SetActive(false);
         }
 
         private void EnableMenuToggles()
@@ -191,8 +212,6 @@ namespace StarCooperation
             foreach (var toggle in allMenuToggles)
                 if (toggle != null)
                     toggle.interactable = true;
-            if (tooltipsKomponentenBlock != null)
-                tooltipsKomponentenBlock.SetActive(true);
         }
 
         private void OnComponentChanged(int index, bool value, bool fromImage)
@@ -226,6 +245,31 @@ namespace StarCooperation
                 selected.Count > 0 ? imageToggles[selected[0]] : null,
                 selected.Count > 1 ? imageToggles[selected[1]] : null);
             SetDiagramSelection(selected.Count > 0 ? imageToggles[selected[0]] : null);
+            UpdateTooltipVisibility();
+        }
+
+        private void UpdateTooltipVisibility()
+        {
+            if (!multiSelectionEnabled || tooltipsKomponentenBlock == null) return;
+
+            var tooltips = tooltipsKomponentenBlock.GetComponentsInChildren<Tooltip>();
+            
+            foreach (var tooltip in tooltips)
+            {
+                if (tooltip == null) continue;
+                
+                bool isSelected = false;
+                for (int i = 0; i < selected.Count; i++)
+                {
+                    if (selected[i] < imageToggles.Length && tooltip.gameObject.name.Contains(imageToggles[selected[i]].gameObject.name))
+                    {
+                        isSelected = true;
+                        break;
+                    }
+                }
+                
+                tooltip.SetState(isSelected ? TooltipState.Tooltip : TooltipState.Hide);
+            }
         }
 
         private void UpdateSingleDiagramSelection()
