@@ -16,9 +16,12 @@ namespace StarCooperation
         [SerializeField] private Toggle multiSelectionSwitch;
         [SerializeField] private Transform defaultBlockMultiCamTransform;
         [SerializeField] private MoveCamera cameraController;
+        [SerializeField] private GameObject tooltipsKomponentenBlock;
 
         private Toggle[] imageToggles;
         private Toggle[] legendToggles;
+        private List<Toggle> allMenuToggles = new List<Toggle>();
+        private HashSet<Toggle> diagramToggleSet = new HashSet<Toggle>();
         private ToggleGroup[] imageGroups;
         private ToggleGroup[] legendGroups;
         private UnityAction<bool>[] imageListeners;
@@ -86,6 +89,18 @@ namespace StarCooperation
                 return;
             }
 
+            diagramToggleSet.Clear();
+            allMenuToggles.Clear();
+            foreach (var toggle in imageToggles)
+                diagramToggleSet.Add(toggle);
+            foreach (var toggle in legendToggles)
+                diagramToggleSet.Add(toggle);
+
+            var allToggles = GetComponentsInChildren<Toggle>(includeInactive: true);
+            foreach (var toggle in allToggles)
+                if (!diagramToggleSet.Contains(toggle) && toggle != multiSelectionSwitch)
+                    allMenuToggles.Add(toggle);
+
             imageGroups = new ToggleGroup[imageToggles.Length];
             legendGroups = new ToggleGroup[legendToggles.Length];
             imageListeners = new UnityAction<bool>[imageToggles.Length];
@@ -141,6 +156,7 @@ namespace StarCooperation
                 }
                 selected.Clear();
                 multiSelectionEnabled = true;
+                DisableMenuToggles();
             }
             else
             {
@@ -154,10 +170,29 @@ namespace StarCooperation
                     legendToggles[i].group = legendGroups[i];
                 }
                 diagram.SuspendSynchronization = false;
+                EnableMenuToggles();
             }
             updating = false;
             SelectionChanged?.Invoke(null, null);
             SetDiagramSelection(null);
+        }
+
+        private void DisableMenuToggles()
+        {
+            foreach (var toggle in allMenuToggles)
+                if (toggle != null)
+                    toggle.interactable = false;
+            if (tooltipsKomponentenBlock != null)
+                tooltipsKomponentenBlock.SetActive(false);
+        }
+
+        private void EnableMenuToggles()
+        {
+            foreach (var toggle in allMenuToggles)
+                if (toggle != null)
+                    toggle.interactable = true;
+            if (tooltipsKomponentenBlock != null)
+                tooltipsKomponentenBlock.SetActive(true);
         }
 
         private void OnComponentChanged(int index, bool value, bool fromImage)
