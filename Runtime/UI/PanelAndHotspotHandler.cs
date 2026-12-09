@@ -1,9 +1,6 @@
-﻿using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace StarCooperation
@@ -35,13 +32,11 @@ namespace StarCooperation
 			}
 		}
 
-		public async Task HideAllTooltips()
+		public Task HideAllTooltips()
 		{
-			foreach (var tooltipGroup in TooltipGroupMember.allTooltipGroupMembers.ToList())
-			{
-				tooltipGroup.gameObject.SetActive(false);
-                await Task.Yield();
-            }
+            int requestId = ++_tooltipRequestId;
+            SetTooltipGroups(null, requestId);
+            return Task.CompletedTask;
 		}
 
 		/// <summary>
@@ -68,35 +63,51 @@ namespace StarCooperation
 			}
 		}
 
-		public async void ShowTooltips(TooltipGroupMember tooltips)
+		public void ShowTooltips(TooltipGroupMember tooltips)
 		{
-			if (initialized)
-			{
-                int requestId = ++_tooltipRequestId;
+            if (!initialized || tooltips == null)
+                return;
 
-                bool wasActive = tooltips != null && tooltips.gameObject.activeSelf;
-
-				if (tooltips == null)
-					return;
-
-                await HideAllTooltips();
-
-                // Falls während await ein neuerer Aufruf kam: abbrechen
-                if (requestId != _tooltipRequestId && tooltips.name != "TooltipsKomponentenMain")
-                    return;
-
-                if (!wasActive)
-                {
-                    Transform parent = tooltips.transform.parent;
-
-                    if (parent != null && parent.GetComponent<TooltipGroupMember>() != null)
-                    {
-                        parent.gameObject.SetActive(true);
-                    }
-
-                    tooltips.gameObject.SetActive(true);
-                }
-            }
+            int requestId = ++_tooltipRequestId;
+            SetTooltipGroups(tooltips, requestId);
 		}
+
+        private void SetTooltipGroups(TooltipGroupMember selected, int requestId)
+        {
+            var groupsToShow = new HashSet<TooltipGroupMember>();
+            for (Transform current = selected != null ? selected.transform : null;
+                 current != null; current = current.parent)
+            {
+                var group = current.GetComponent<TooltipGroupMember>();
+                if (group != null)
+                    groupsToShow.Add(group);
+            }
+
+            var groups = FindObjectsOfType<TooltipGroupMember>(true);
+            foreach (var group in groups)
+            {
+                if (requestId != _tooltipRequestId)
+                    return;
+                if (group != null && !groupsToShow.Contains(group) && group.gameObject.activeSelf)
+                    group.gameObject.SetActive(false);
+            }
+
+            if (selected == null || requestId != _tooltipRequestId)
+                return;
+
+            var parents = new Stack<GameObject>();
+            for (Transform current = selected.transform; current != null; current = current.parent)
+            {
+                if (current.GetComponent<TooltipGroupMember>() != null)
+                    parents.Push(current.gameObject);
+            }
+
+            while (parents.Count > 0 && requestId == _tooltipRequestId)
+            {
+                var parent = parents.Pop();
+                if (parent != null && !parent.activeSelf)
+                    parent.SetActive(true);
+            }
+        }
 	}
 }

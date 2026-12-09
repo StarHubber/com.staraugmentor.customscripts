@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System;
+using UnityEngine;
 using UnityEngine.UI;
 
 namespace StarCooperation
@@ -13,6 +14,9 @@ namespace StarCooperation
 
 		private bool isUpdating = false;
 
+		internal bool SuspendSynchronization { get; set; }
+		internal event Action<bool> VisibilityChanged;
+
 		private void OnEnable()
 		{
 			// Manually deactivate image toggles on enabling image
@@ -23,6 +27,12 @@ namespace StarCooperation
 					imageToggles[i].isOn = false;
 				}
 			}
+			VisibilityChanged?.Invoke(true);
+		}
+
+		private void OnDisable()
+		{
+			VisibilityChanged?.Invoke(false);
 		}
 
 		private void Start()
@@ -47,7 +57,7 @@ namespace StarCooperation
 
 		public void SyncImage()
 		{
-			if (isUpdating == false)
+			if (isUpdating == false && !SuspendSynchronization)
 			{
 				isUpdating = true;
 				for (int i = 0; i < imageToggles.Length; i++)
@@ -60,7 +70,7 @@ namespace StarCooperation
 
 		public void SyncLegende()
 		{
-			if (isUpdating == false)
+			if (isUpdating == false && !SuspendSynchronization)
 			{
 				isUpdating = true;
 				for (int i = 0; i < legendeToggles.Length; i++)
