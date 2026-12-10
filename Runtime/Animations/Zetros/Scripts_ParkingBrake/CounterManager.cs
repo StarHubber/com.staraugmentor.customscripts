@@ -143,7 +143,7 @@ public class CounterManager : MonoBehaviour
             wheelConfig.wheel.Rotate(
                 wheelConfig.worldAxis,
                 rotationDegrees,
-                Space.World);
+                Space.Self);
         }
     }
 }
