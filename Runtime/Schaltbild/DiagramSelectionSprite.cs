@@ -58,6 +58,8 @@ namespace StarCooperation
             UpdateDiagram(selection.DiagramSelection);
         }
 
+        internal bool TryGetTooltip(Toggle toggle, out Tooltip tooltip) => tooltips.TryGetValue(toggle, out tooltip);
+
         private void UpdateDiagram(Toggle first)
         {
             if (first == displayedComponent)

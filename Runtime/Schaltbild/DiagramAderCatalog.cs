@@ -91,6 +91,13 @@ namespace StarCooperation
             return Array.Empty<DiagramAder>();
         }
 
+        public IEnumerable<DiagramAder> AnKomponente(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name) || !componentCodes.TryGetValue(name.Trim(), out var code))
+                return Array.Empty<DiagramAder>();
+            return wires.Where(w => Same(w.VonKomponente, code) || Same(w.ZuKomponente, code));
+        }
+
         public IReadOnlyList<DiagramAder> ZwischenKomponenten(string firstName, string secondName)
         {
             if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(secondName))

@@ -73,6 +73,8 @@ namespace StarCooperation
             }
             rowTemplate.gameObject.SetActive(false);
             selection.SelectionChanged += OnSelectionChanged;
+            selection.DiagramSelectionChanged += OnDiagramSelection;
+            selection.DiagramVisibilityChanged += RefreshDiagram;
             manager.AeraLoaded += OnDataLoaded;
             search.onValueChanged.AddListener(OnSearchChanged);
             expanded.onValueChanged.AddListener(OnExpandedChanged);
@@ -81,11 +83,19 @@ namespace StarCooperation
             RefreshSelection(selection.FirstSelected, selection.SecondSelected);
         }
 
-        private void OnDataLoaded(int count) => RefreshSelection(selection.FirstSelected, selection.SecondSelected);
+        private void OnDataLoaded(int count) => RefreshDiagram();
+
+        private void RefreshDiagram() => RefreshSelection(selection.FirstSelected, selection.SecondSelected);
+
+        private void OnDiagramSelection(Toggle toggle)
+        {
+            if (selection.MultiSelectionEnabled) return;
+            manager.PreviewComponent(toggle != null && TryGetComponentName(toggle, out var name) ? name : null);
+        }
 
         private void OnSelectionChanged(Toggle first, Toggle second)
         {
-            if (first == currentFirst && second == currentSecond) return;
+            if (first != null && first == currentFirst && second == currentSecond) return;
             RefreshSelection(first, second);
         }
 
@@ -94,11 +104,13 @@ namespace StarCooperation
             currentFirst = first;
             currentSecond = second;
             ClearSelection();
+            manager.SetDiagramMode(selection.DiagramVisible, selection.MultiSelectionEnabled);
             wires.Clear();
             ClearRows();
-            if (first == null || second == null)
+            if (!selection.DiagramVisible || first == null || second == null)
             {
                 tablePanel.SetActive(false);
+                if (!selection.MultiSelectionEnabled) OnDiagramSelection(selection.DiagramSelection);
                 return;
             }
             tablePanel.SetActive(true);
@@ -280,11 +292,14 @@ namespace StarCooperation
             if (slidePanelOnCollapse && panelRect != null)
                 panelRect.anchoredPosition = expandedPosition;
             selection.SelectionChanged -= OnSelectionChanged;
+            selection.DiagramSelectionChanged -= OnDiagramSelection;
+            selection.DiagramVisibilityChanged -= RefreshDiagram;
             manager.AeraLoaded -= OnDataLoaded;
             search.onValueChanged.RemoveListener(OnSearchChanged);
             expanded.onValueChanged.RemoveListener(OnExpandedChanged);
             subscribed = false;
             ClearSelection();
+            if (manager != null) manager.SetDiagramMode(false, false);
             ClearRows();
             wires.Clear();
             tablePanel.SetActive(false);

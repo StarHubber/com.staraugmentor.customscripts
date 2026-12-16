@@ -38,6 +38,15 @@ namespace StarCooperation.Tests
         }
 
         [Test]
+        public void ComponentPreviewIncludesBothDirectionsAndOnlyItsOwnBranches()
+        {
+            var catalog = DiagramAderCatalog.AusCsv(Header + Row1 + Row2 + Row3 + Row4);
+            CollectionAssert.AreEquivalent(new[] { Id1, Id2, Id3 }, catalog.AnKomponente("Alpha").Select(w => w.Id));
+            CollectionAssert.AreEquivalent(new[] { Id1, Id2, Id4 }, catalog.AnKomponente(" beta ").Select(w => w.Id));
+            Assert.IsEmpty(catalog.AnKomponente("Unknown"));
+        }
+
+        [Test]
         public void SharedZGroupIncludesBothSidesAndDirectWires()
         {
             var importer = new AderDataImporter();

@@ -30,6 +30,10 @@ namespace StarCooperation
         private readonly List<int> selected = new List<int>(2);
         private bool updating;
         private bool multiSelectionEnabled;
+        public bool MultiSelectionEnabled => multiSelectionEnabled;
+        public bool DiagramVisible => initialized && isActiveAndEnabled && diagram != null && diagram.isActiveAndEnabled;
+        public event Action DiagramVisibilityChanged;
+        private DiagramSelectionSprite diagramView;
         private bool initialized;
         private Toggle displayedSelection;
         private bool startCalled;
@@ -115,16 +119,19 @@ namespace StarCooperation
                 legendToggles[i].onValueChanged.AddListener(legendListeners[i]);
             }
 
+            diagramView = GetComponent<DiagramSelectionSprite>();
             initialized = true;
             multiSelectionSwitch.onValueChanged.AddListener(SetMehrfachauswahl);
             SetMehrfachauswahl(multiSelectionSwitch.isOn);
             if (!multiSelectionEnabled) UpdateSingleDiagramSelection();
+            DiagramVisibilityChanged?.Invoke();
         }
 
         private void OnDiagramVisibilityChanged(bool visible)
         {
             UpdateButtonVisibility();
             if (visible && startCalled) InitializeIfVisible();
+            DiagramVisibilityChanged?.Invoke();
         }
 
         private void Update()
@@ -146,6 +153,7 @@ namespace StarCooperation
             if (active)
             {
                 SaveAllTooltipStates();
+                multiSelectionEnabled = true;
                 DisableMenuToggles();
                 diagram.SuspendSynchronization = true;
                 for (int i = 0; i < imageToggles.Length; i++)
@@ -158,7 +166,6 @@ namespace StarCooperation
                     legendToggles[i].isOn = false;
                 }
                 selected.Clear();
-                multiSelectionEnabled = true;
             }
             else
             {
@@ -261,7 +268,11 @@ namespace StarCooperation
                 bool isSelected = false;
                 for (int i = 0; i < selected.Count; i++)
                 {
-                    if (selected[i] < imageToggles.Length && tooltip.gameObject.name.Contains(imageToggles[selected[i]].gameObject.name))
+                    var toggle = imageToggles[selected[i]];
+                    if (diagramView != null && diagramView.TryGetTooltip(toggle, out var mapped)
+                        ? mapped == tooltip
+                        : DiagramAderTable.TryGetNameFromToggle(toggle.name, out var name) &&
+                          string.Equals(tooltip.name, "Tooltip_" + name, StringComparison.OrdinalIgnoreCase))
                     {
                         isSelected = true;
                         break;
@@ -329,6 +340,7 @@ namespace StarCooperation
             if (!initialized) return;
             SetMehrfachauswahl(multiSelectionSwitch.isOn);
             if (!multiSelectionEnabled) UpdateSingleDiagramSelection();
+            DiagramVisibilityChanged?.Invoke();
         }
 
         private void OnDisable()
@@ -337,6 +349,7 @@ namespace StarCooperation
             if (!initialized) return;
             SetMehrfachauswahl(false);
             SetDiagramSelection(null);
+            DiagramVisibilityChanged?.Invoke();
         }
     }
 }

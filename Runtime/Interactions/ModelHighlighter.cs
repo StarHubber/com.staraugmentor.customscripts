@@ -408,6 +408,11 @@ namespace StarCooperation
         }
         public void HighlightWithoutNotification(bool doHighlight)
         {
+            HighlightWithoutNotification(doHighlight, highlightMat);
+        }
+
+        internal void HighlightWithoutNotification(bool doHighlight, Material material)
+        {
             // Assign to list
             if (doHighlight)
             {
@@ -424,7 +429,7 @@ namespace StarCooperation
 
             // Actual highlighting
             isHighlighted = doHighlight;
-            modelHighlighter?.Highlight(doHighlight, highlightMat);
+            modelHighlighter?.Highlight(doHighlight, material);
 
             if (highlightParticles != null)
             {

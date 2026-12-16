@@ -92,6 +92,22 @@ namespace StarCooperation.Tests
         }
 
         [Test]
+        public void MultiSelectionKeepsTooltipListeners()
+        {
+            var model = root.AddComponent<ModelHighlighter>();
+            model.modelParts = new System.Collections.Generic.List<GameObject>();
+            int highlights = 0, unhighlights = 0;
+            model.OnModelHighlighted.AddListener(_ => highlights++);
+            model.OnModelUnhighlighted.AddListener(_ => unhighlights++);
+            mode.isOn = true;
+            model.Highlight(true);
+            model.Highlight(false);
+            Assert.AreEqual(2, highlights);
+            Assert.AreEqual(2, unhighlights);
+            mode.isOn = false;
+        }
+
+        [Test]
         public void SingleImageAndLegendSelectionsUpdateSpriteWithoutOpeningTable()
         {
             int tableEvents = 0;

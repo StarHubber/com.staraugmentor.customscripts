@@ -117,6 +117,39 @@ namespace StarCooperation.Tests
         }
 
         [Test]
+        public void OverviewShowsAllPathsAndMultiSelectionOnlyShowsTheSelectedRow()
+        {
+            var container = new GameObject("Pfade");
+            container.transform.SetParent(root.transform);
+            var a = new GameObject("AA");
+            var b = new GameObject("AB");
+            a.transform.SetParent(container.transform);
+            b.transform.SetParent(container.transform);
+            container.SetActive(false);
+            first.modelParts = new System.Collections.Generic.List<GameObject> { a };
+            second.modelParts = new System.Collections.Generic.List<GameObject> { b };
+            Configure((Id1, first), (Id2, second));
+            var serialized = new SerializedObject(manager);
+            serialized.FindProperty("pfadeContainer").objectReferenceValue = container.transform;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            manager.LoadAeraData();
+
+            manager.SetDiagramMode(true, false);
+            Assert.IsTrue(a.activeInHierarchy && b.activeInHierarchy);
+            manager.SetDiagramMode(true, true);
+            Assert.IsFalse(container.activeSelf);
+            manager.SelectAder(Id1);
+            Assert.IsTrue(a.activeInHierarchy);
+            Assert.IsFalse(b.activeInHierarchy);
+            manager.DeselectAeder();
+            Assert.IsFalse(container.activeSelf);
+            manager.SetDiagramMode(true, false);
+            Assert.IsTrue(a.activeInHierarchy && b.activeInHierarchy);
+            manager.SetDiagramMode(false, false);
+            Assert.IsFalse(container.activeSelf);
+        }
+
+        [Test]
         public void SelectionIsolatesPathsAndRestoresOriginalStatesOnSwitchAndDisable()
         {
             var container = new GameObject("Pfade");

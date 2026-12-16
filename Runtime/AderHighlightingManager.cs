@@ -1,5 +1,6 @@
 using UnityEngine;
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using AderHighlightingSystem.Models;
 using AderHighlightingSystem.Repositories;
@@ -178,7 +179,24 @@ namespace AderHighlightingSystem.Unity
             }
 
             DeselectAeder();
-            if (highlighterNachAder.TryGetValue(ader.AderId, out var highlighter))
+            ClearPreview();
+            bool mapped = highlighterNachAder.TryGetValue(ader.AderId, out var highlighter);
+            Material wireMaterial = highlighter != null ? highlighter.highlightMat : null;
+            // Resolve missing bindings only when both the path and the color exist in the CSV mappings.
+            if (multiSelectionActive && !mapped)
+            {
+                highlighter = FindPathModel(ader.Pfad);
+                foreach (var other in repository.AlleAdern())
+                    if (string.Equals(other.Farbe, ader.Farbe, StringComparison.OrdinalIgnoreCase) &&
+                        highlighterNachAder.TryGetValue(other.AderId, out var source) &&
+                        source != null && source.highlightMat != null)
+                    {
+                        wireMaterial = source.highlightMat;
+                        break;
+                    }
+                mapped = highlighter != null && wireMaterial != null;
+            }
+            if (mapped)
             {
                 if (highlighter == null)
                     Debug.LogWarning($"[AderHighlighting] Highlighter für '{ader.AderId}' ist nicht mehr vorhanden.", this);
@@ -196,7 +214,8 @@ namespace AderHighlightingSystem.Unity
                     try
                     {
                         PfadeIsolieren(highlighter);
-                        highlighter.Highlight(true);
+                        if (wireMaterial == highlighter.highlightMat) highlighter.Highlight(true);
+                        else highlighter.HighlightWithoutNotification(true, wireMaterial);
                         abgeschlossen = true;
                     }
                     finally
@@ -227,7 +246,9 @@ namespace AderHighlightingSystem.Unity
             try
             {
                 if (highlighter != null && highlighter.isHighlighted)
+                {
                     highlighter.Highlight(false);
+                }
             }
             finally
             {
@@ -245,6 +266,84 @@ namespace AderHighlightingSystem.Unity
             }
 
             Debug.Log("[AderHighlighting] Highlighting zurückgesetzt");
+        }
+
+        private bool multiSelectionActive;
+        private readonly List<ModelHighlighter> preview = new List<ModelHighlighter>();
+        private readonly Dictionary<GameObject, bool> pathVisibility = new Dictionary<GameObject, bool>();
+
+        private bool diagramVisible;
+
+        public void SetDiagramMode(bool visible, bool multi)
+        {
+            if (diagramVisible == visible && multiSelectionActive == multi) return;
+            ClearPreview();
+            ModelHighlighter.OnModelHighlightChanged -= OnComponentHighlight;
+            foreach (var entry in pathVisibility)
+                if (entry.Key != null) entry.Key.SetActive(entry.Value);
+            pathVisibility.Clear();
+            diagramVisible = visible;
+            multiSelectionActive = multi;
+            if (!visible || pfadeContainer == null) return;
+
+            // Component events also toggle the path root. Keep tooltip listeners intact.
+            ModelHighlighter.OnModelHighlightChanged += OnComponentHighlight;
+            foreach (var item in pfadeContainer.GetComponentsInChildren<Transform>(true))
+            {
+                pathVisibility.Add(item.gameObject, item.gameObject.activeSelf);
+                if (!multi) item.gameObject.SetActive(true);
+            }
+            pfadeContainer.gameObject.SetActive(!multi);
+        }
+
+        private void OnComponentHighlight(ModelHighlighter model)
+        {
+            if (model == null || model.gameObject.scene != gameObject.scene || pfadeContainer == null ||
+                sichtbarkeitVorAuswahl.Count != 0) return;
+            pfadeContainer.gameObject.SetActive(!multiSelectionActive || eigenerAktiverHighlighter != null);
+        }
+
+        private Material previewMaterial;
+
+        private ModelHighlighter FindPathModel(string path)
+        {
+            foreach (var wire in repository.AdernImPfad(path))
+                if (highlighterNachAder.TryGetValue(wire.AderId, out var model) && model != null &&
+                    model.isActiveAndEnabled && model.IsInitialized && model.highlightMat != null &&
+                    model.modelParts != null && model.modelParts.Count > 0 && !model.modelParts.Exists(part => part == null))
+                    return model;
+            return null;
+        }
+
+        public void PreviewComponent(string name)
+        {
+            ClearPreview();
+            if (!diagramVisible || multiSelectionActive || !IsLoaded || string.IsNullOrEmpty(name)) return;
+            var paths = katalog.AnKomponente(name).Select(w => w.Pfad).Distinct(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in paths)
+            {
+                var model = FindPathModel(path);
+                if (model == null || model.isHighlighted) continue;
+                if (previewMaterial == null)
+                {
+                    // Use a single runtime copy so the assigned wire materials stay unchanged.
+                    previewMaterial = new Material(model.highlightMat);
+                    var turquoise = new Color32(0, 230, 200, 255);
+                    previewMaterial.SetColor("_BaseColor", turquoise);
+                    previewMaterial.SetColor("_StripeColor", turquoise);
+                    previewMaterial.SetFloat("_StripeWidth", 0f);
+                }
+                model.HighlightWithoutNotification(true, previewMaterial);
+                preview.Add(model);
+            }
+        }
+
+        private void ClearPreview()
+        {
+            foreach (var model in preview)
+                if (model != null && model.isHighlighted)
+                    model.HighlightWithoutNotification(false);
+            preview.Clear();
         }
 
         private void PfadeIsolieren(ModelHighlighter highlighter)
@@ -335,6 +434,9 @@ namespace AderHighlightingSystem.Unity
         private void OnDisable()
         {
             DeselectAeder();
+            SetDiagramMode(false, false);
+            if (previewMaterial != null) Destroy(previewMaterial);
+            previewMaterial = null;
         }
 
         /// <summary>
