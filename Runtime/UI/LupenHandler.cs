@@ -52,9 +52,15 @@ namespace StarCooperation
             if (IsLupeVisible())
             {
                 toggle.onValueChanged.AddListener(isOn => buttonLupe.gameObject.SetActive(isOn));
-                panelToOpen.transform.GetChild(0).GetComponent<Button>().onClick.AddListener(() => SceneManager.instance.GetComponent<PanelAndHotspotHandler>().GotoPanel(this.transform.parent.GetComponent<PanelGroupMember>()));
-                panelToOpen.transform.GetChild(0).GetComponent<Button>().onClick.AddListener(() => SceneManager.instance.GetComponent<PanelAndHotspotHandler>().ShowTooltips(this.GetComponent<UIComponent_Step>().transform.parent.GetComponent<TooltipGroupMember>()));
-                panelToOpen.transform.GetChild(0).GetComponent<Button>().onClick.AddListener(() => this.GetComponent<ToggleListener>().highlighter.ResetHighlighting());
+                var backButton = panelToOpen.transform.GetChild(0).GetComponent<Button>();
+                var submenuGroup = panelToOpen.GetComponent<ToggleGroup>();
+                // Deselect while the submenu toggles are still registered and can clear their highlights.
+                if (submenuGroup != null)
+                    backButton.onClick.AddListener(() => submenuGroup.SetAllTogglesOff(sendCallback: true));
+
+                backButton.onClick.AddListener(() => SceneManager.instance.GetComponent<PanelAndHotspotHandler>().GotoPanel(transform.parent.GetComponent<PanelGroupMember>()));
+                backButton.onClick.AddListener(() => SceneManager.instance.GetComponent<PanelAndHotspotHandler>().ShowTooltips(transform.parent.GetComponent<TooltipGroupMember>()));
+                backButton.onClick.AddListener(() => GetComponent<ToggleListener>().highlighter.ResetHighlighting());
             }
 
             // Copy Lupen-callbacks to Tooltip Lupen-callbacks
